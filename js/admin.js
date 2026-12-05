@@ -102,7 +102,7 @@
   };
 
   // ---------------- pannello ----------------
-  const TABS = [['nuovo', 'Nuovo torneo'], ['tornei', 'Tornei'], ['partite', 'Partite'], ['carte', 'Carte giocatori'], ['impostazioni', 'Impostazioni']];
+  const TABS = [['nuovo', 'Nuovo torneo'], ['tornei', 'Tornei'], ['partite', 'Partite'], ['carte', 'Carte giocatori'], ['imgpers', 'Personaggi'], ['impostazioni', 'Impostazioni']];
   function avvia() {
     DATI.config = DATI.config || {}; DATI.tornei = DATI.tornei || [];
     $('#pannello').style.display = '';
@@ -115,6 +115,7 @@
     $$('#tabs button').forEach(b => { b.classList.toggle('sec', b.dataset.t !== k); });
     if (k === 'partite') disegnaPartite();
     if (k === 'carte') disegnaCarte();
+    if (k === 'imgpers') disegnaImgPers();
   }
   function aggiornaTutto() {
     DATI.tornei.sort((a, b) => a.data.localeCompare(b.data));
@@ -366,6 +367,50 @@
     });
   }
   $('#cercaCarte').oninput = disegnaCarte;
+
+  // ---------------- immagini dei personaggi ----------------
+  const extraPers = new Set();
+  function disegnaImgPers() {
+    const S = B.calcola(DATI);
+    const nomi = [...new Set([...B.PERSONAGGI_BASE, ...S.personaggi.map(c => c.nome), ...B.PERSONAGGI_DODGE.filter(n => MINI['pers-' + B.slug(n)]), ...extraPers])];
+    const con = nomi.filter(n => MINI['pers-' + B.slug(n)]).length;
+    $('#elencoImgPers').innerHTML = `<p class="nota" style="grid-column:1/-1;margin:0">${con} personaggi su ${nomi.length} hanno l'immagine.</p>` + nomi.sort().map(n => {
+      const k = 'pers-' + B.slug(n), m = MINI[k];
+      return `<div class="gc"><div class="ant">${m ? `<img src="${m}" alt="">` : esc(n.split(' ').map(w => w[0]).join(''))}</div>
+        <div style="min-width:0;flex:1"><div class="nm">${esc(n)}</div><div class="az">
+          <label class="btn sec pic">${m ? 'Cambia' : 'Carica'}<input type="file" accept="image/*" data-pcarica="${k}" hidden></label>
+          <button class="btn sec pic" data-plink="${k}">Link</button>
+          ${m ? `<button class="btn sec pic" data-ptogli="${k}">Rimuovi</button>` : ''}
+        </div></div></div>`;
+    }).join('');
+    $$('[data-pcarica]').forEach(inp => inp.onchange = async () => {
+      const file = inp.files[0]; if (!file) return; const k = inp.dataset.pcarica;
+      msg('#msg', 'Carico l\'immagine…');
+      try {
+        let img = await ridimensiona(file, 900, 0.85);
+        if (img.length > 850000) img = await ridimensiona(file, 650, 0.75);
+        const mini = await ridimensiona(file, 300, 0.8);
+        await window.BANG_DB.salvaCarta(k, img, mini); MINI[k] = mini; disegnaImgPers();
+        msg('#msg', '✔ Immagine salvata: è già visibile sul sito.', 'ok');
+      } catch (e) { msg('#msg', 'Immagine non salvata: ' + errore(e), 'err'); }
+    });
+    $$('[data-plink]').forEach(b => b.onclick = async () => {
+      const url = (prompt('Incolla il link dell\'immagine (deve iniziare con https://):') || '').trim();
+      if (!url) return;
+      if (!/^https:\/\/\S+$/i.test(url)) return msg('#msg', 'Il link deve iniziare con https://', 'err');
+      // controllo che l'immagine si apra davvero
+      const ok = await new Promise(r => { const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = url; });
+      if (!ok) return msg('#msg', 'Non riesco ad aprire l\'immagine da quel link. Prova a scaricarla e a usare "Carica".', 'err');
+      try { await window.BANG_DB.salvaCarta(b.dataset.plink, url, url); MINI[b.dataset.plink] = url; disegnaImgPers(); msg('#msg', '✔ Immagine collegata.', 'ok'); }
+      catch (e) { msg('#msg', 'Errore: ' + errore(e), 'err'); }
+    });
+    $$('[data-ptogli]').forEach(b => b.onclick = async () => {
+      if (!confirm('Rimuovere l\'immagine di questo personaggio?')) return;
+      try { await window.BANG_DB.eliminaCarta(b.dataset.ptogli); delete MINI[b.dataset.ptogli]; disegnaImgPers(); msg('#msg', '✔ Immagine rimossa.', 'ok'); }
+      catch (e) { msg('#msg', 'Errore: ' + errore(e), 'err'); }
+    });
+  }
+  $('#btnNuovoPers').onclick = () => { const n = $('#nuovoPers').value.trim(); if (!n) return; extraPers.add(n.replace(/\s+/g, ' ')); $('#nuovoPers').value = ''; disegnaImgPers(); };
 
   // ---------------- impostazioni ----------------
   $('#btnSalvaImp').onclick = () => {

@@ -444,6 +444,98 @@
     if ($('#duScambia')) $('#duScambia').onclick = () => vai(b, a);
     $('#duCaso').onclick = () => { const g = S.giocatori; if (g.length < 2) return; const i = Math.floor(Math.random() * g.length); let j; do { j = Math.floor(Math.random() * g.length); } while (j === i); vai(g[i].slug, g[j].slug); };
   };
+  // ---------------- PERSONAGGI ----------------
+  const imgPers = n => MINI['pers-' + B.slug(n)];
+  function elencoPersonaggi() {
+    const mappa = {};
+    [...B.PERSONAGGI_BASE].forEach(n => mappa[n] = { nome: n, g: 0, v: 0, asta: 0, astaMax: 0, vincita: 0, base: true });
+    S.personaggi.forEach(c => mappa[c.nome] = Object.assign(mappa[c.nome] || {}, c));
+    B.PERSONAGGI_DODGE.forEach(n => { if (!mappa[n] && imgPers(n)) mappa[n] = { nome: n, g: 0, v: 0, asta: 0, astaMax: 0, vincita: 0 }; });
+    return Object.values(mappa);
+  }
+  const cartaPers = (n, cls = 'pers-img') => imgPers(n)
+    ? `<img class="${cls}" src="${imgPers(n)}" alt="${esc(n)}" loading="lazy">`
+    : `<div class="${cls} pers-vuota"><span>${esc(n.split(' ').map(w => w[0]).filter(ch => ch === ch.toUpperCase()).slice(0, 2).join(''))}</span></div>`;
+
+  PAGINE.personaggi = () => {
+    const tot = S.partite.length;
+    const lista = elencoPersonaggi();
+    const usati = lista.filter(c => c.g);
+    const top = (f, min = 1) => usati.filter(c => c.g >= min).sort(f)[0];
+    const minG = 3;
+    const piuGiocato = top((a, b) => b.g - a.g);
+    const vincente = top((a, b) => b.v / b.g - a.v / a.g || b.g - a.g, minG);
+    const caro = top((a, b) => b.asta / b.g - a.asta / a.g);
+    const record = top((a, b) => b.astaMax - a.astaMax);
+    const box = (t, c, v, s) => c ? `<a class="carta rec-pers" href="#/personaggio/${B.slug(c.nome)}">${cartaPers(c.nome, 'pers-mini')}<div><div class="mini" style="font-family:var(--f-mono);text-transform:uppercase;letter-spacing:1px;color:var(--ink-2)">${t}</div>
+      <div style="font-family:var(--f-titolo);font-size:17px">${esc(c.nome)}</div><div class="cifra-grande" style="font-size:26px">${v}</div><div class="mini dim">${s}</div></div></a>` : '';
+    return `${filtriHtml()}
+      ${tot ? `<div class="griglia rec-griglia">
+        ${box('Il più giocato', piuGiocato, piuGiocato && piuGiocato.g, 'partite')}
+        ${box(`Il più vincente (min. ${minG} partite)`, vincente, vincente && pct(vincente.v, vincente.g), vincente ? `${vincente.v} vinte su ${vincente.g}` : '')}
+        ${box('Il più conteso all\'asta', caro, caro && B.fmt$(caro.asta / caro.g), 'in media')}
+        ${box('Asta record', record, record && B.fmt$(record.astaMax), 'pagati in una partita')}
+      </div>` : ''}
+      <section class="carta" style="margin-top:22px"><h2>Personaggi</h2>
+        <div class="filtri" style="margin-bottom:14px"><label style="color:var(--ink-2)">Ordina per</label>
+          <select class="sel" id="ordPers"><option value="g">Più giocati</option><option value="p">% vittoria</option><option value="a">Asta media</option><option value="n">Nome</option></select></div>
+        <div class="griglia-pers" id="grigliaPers"></div>
+        ${tot ? '' : '<p class="nota">Le statistiche compariranno quando saranno inserite le schede delle partite.</p>'}
+      </section>`;
+  };
+  PAGINE.personaggi.dopo = () => {
+    const lista = elencoPersonaggi();
+    const disegna = () => {
+      const o = $('#ordPers').value;
+      const f = { g: (a, b) => b.g - a.g || a.nome.localeCompare(b.nome), p: (a, b) => (b.g ? b.v / b.g : -1) - (a.g ? a.v / a.g : -1) || b.g - a.g,
+        a: (a, b) => (b.g ? b.asta / b.g : -1) - (a.g ? a.asta / a.g : -1), n: (a, b) => a.nome.localeCompare(b.nome) }[o];
+      $('#grigliaPers').innerHTML = lista.slice().sort(f).map(c => `<a class="pers-carta" href="#/personaggio/${B.slug(c.nome)}">
+        ${cartaPers(c.nome)}<div class="pers-nome">${esc(c.nome)}</div>
+        <div class="pers-dati">${c.g ? `${c.g} partite · <b>${pct(c.v, c.g)}</b> vinte<br>asta media ${B.fmt$(c.asta / c.g)}` : '<span class="dim">mai giocato</span>'}</div>
+        ${c.g ? `<span class="barretta" style="width:100%;margin:6px 0 0"><i style="width:${c.v / c.g * 100}%"></i></span>` : ''}</a>`).join('');
+    };
+    $('#ordPers').onchange = disegna; disegna();
+  };
+
+  PAGINE.personaggio = slug => {
+    const c = elencoPersonaggi().find(x => B.slug(x.nome) === slug) || [...B.PERSONAGGI_BASE, ...B.PERSONAGGI_DODGE].map(n => ({ nome: n, g: 0, v: 0 })).find(x => B.slug(x.nome) === slug);
+    if (!c) return vuoto('Personaggio non trovato.');
+    const info = B.INFO_PERSONAGGI[c.nome];
+    const gioc = [];
+    S.partite.forEach(pt => pt.giocatori.forEach(x => { if (x.personaggio === c.nome) gioc.push({ pt, x }); }));
+    const perRuolo = {}, perGioc = {};
+    gioc.forEach(({ x }) => {
+      const r = perRuolo[x.ruolo] = perRuolo[x.ruolo] || { g: 0, v: 0 }; r.g++; if (x.vinta) r.v++;
+      const k = B.norm(x.nome); const g = perGioc[k] = perGioc[k] || { key: k, g: 0, v: 0, asta: 0 }; g.g++; if (x.vinta) g.v++; g.asta += x.asta;
+    });
+    const posto = {}; gioc.forEach(({ x }) => { const p = posto[x.posto] = posto[x.posto] || { g: 0, v: 0 }; p.g++; if (x.vinta) p.v++; });
+    const pAsta = gioc.slice().sort((a, b) => b.x.asta - a.x.asta)[0];
+    const pl = k => S.giocatori.find(p => p.key === k);
+    return `<p><a href="#/personaggi" style="color:var(--gold-l)">← Tutti i personaggi</a></p>
+      <section class="carta chiodi"><div class="pers-testa">${imgPers(c.nome) ? `<button class="carta-gioc" id="cartaPers"><img src="${imgPers(c.nome)}" alt="${esc(c.nome)}"></button>` : cartaPers(c.nome, 'pers-img grande')}
+        <div><div class="mini" style="font-family:var(--f-mono);letter-spacing:2px;color:var(--red)">PERSONAGGIO${info ? ` · ${'❤'.repeat(info.pv)} ${info.pv} PUNTI VITA` : ''}</div>
+        <h1 class="pers-titolo">${esc(c.nome)}</h1>${info ? `<p class="pers-ab">${esc(info.ab)}</p>` : ''}</div></div></section>
+      ${c.g ? `<div style="margin-top:22px">${kpi([{ v: c.g, l: 'Partite' }, { v: pct(c.v, c.g), l: 'Vittorie', s: `${c.v} su ${c.g}` },
+        { v: B.fmt$(c.asta / c.g), l: 'Asta media' }, { v: B.fmt$(c.astaMax), l: 'Asta record', s: pAsta ? esc(B.titolo(pAsta.x.nome)) : '' },
+        { v: B.fmt$(c.vincita / c.g), l: '$ medi vinti a tavolo' }])}</div>
+      <div class="griglia g2">
+        <section class="carta"><h2>Vittorie per ruolo</h2>${barre(Object.keys(B.RUOLI).filter(r => perRuolo[r]).map(r => ({ l: `<span class="ruolo ${r}">${B.RUOLI[r].nome}</span>`, v: perRuolo[r].v / perRuolo[r].g * 100, t: `${perRuolo[r].v}/${perRuolo[r].g} · ${pct(perRuolo[r].v, perRuolo[r].g)}`, c: COL[r] || COL[B.RUOLI[r].fazione] })), { max: 100 })}
+          <p class="nota">Quanto rende questo personaggio in ogni ruolo.</p></section>
+        <section class="carta"><h2>Chi lo gioca</h2><div class="tab-wrap"><table class="t"><thead><tr><th>Giocatore</th><th class="num">Partite</th><th class="num">Vinte</th><th class="num">Asta media</th></tr></thead><tbody>
+          ${Object.values(perGioc).sort((a, b) => b.g - a.g || b.v - a.v).map(g => `<tr><td>${pl(g.key) ? lnkG(pl(g.key)) : esc(B.titolo(g.key))}</td><td class="num">${g.g}</td><td class="num">${g.v}</td><td class="num">${B.fmt$(g.asta / g.g)}</td></tr>`).join('')}
+        </tbody></table></div></section>
+      </div>
+      <section class="carta" style="margin-top:22px"><h2>Partite</h2><div class="tab-wrap"><table class="t"><thead><tr><th>Data</th><th>Turno</th><th>Giocatore</th><th>Ruolo</th><th class="num">Asta</th><th>Esito</th></tr></thead><tbody>
+        ${gioc.slice().reverse().map(({ pt, x }) => `<tr><td>${B.fmtData(pt.torneo.data)}</td><td>T${esc(pt.turno || '?')}</td><td>${pl(B.norm(x.nome)) ? lnkG(pl(B.norm(x.nome))) : esc(x.nome)}</td><td>${x.ruolo ? `<span class="ruolo ${x.ruolo}">${B.RUOLI[x.ruolo].nome}</span>` : ''}</td><td class="num">${B.fmt$(x.asta)}</td><td>${x.vinta ? '✔ vinta' : '<span class="dim">persa</span>'}</td></tr>`).join('')}
+      </tbody></table></div></section>` : `<section class="carta" style="margin-top:22px">${vuoto('Questo personaggio non è ancora stato giocato nelle partite registrate.')}</section>`}`;
+  };
+  PAGINE.personaggio.dopo = () => {
+    const b = $('#cartaPers'); if (!b) return;
+    b.onclick = () => { const ov = document.createElement('div'); ov.className = 'lightbox'; ov.innerHTML = `<img src="${b.querySelector('img').src}" alt=""><span>✕</span>`; ov.onclick = () => ov.remove(); document.body.appendChild(ov); };
+    const slug = 'pers-' + location.hash.split('/').pop();
+    window.BANG_DB && window.BANG_DB.caricaCarta && window.BANG_DB.caricaCarta(slug).then(img => { if (img) b.querySelector('img').src = img; }).catch(() => {});
+  };
+
   PAGINE.sfida = PAGINE.duello; // vecchi link
 
   PAGINE.partite = () => {
@@ -465,7 +557,7 @@
       <section class="carta" style="margin-top:22px"><h2>Personaggi</h2>
         ${caro ? `<p class="nota" style="margin-top:-6px">Il più conteso all'asta: <b>${esc(caro.nome)}</b>, pagato in media ${B.fmt$(caro.asta / caro.g)} (record ${B.fmt$(caro.astaMax)}).</p>` : ''}
         <div class="tab-wrap"><table class="t"><thead><tr><th>Personaggio</th><th class="num">Partite</th><th class="num">Vinte</th><th class="num">% vittoria</th><th class="num">Asta media</th><th class="num">Asta max</th><th class="num">$ medi vinti</th></tr></thead><tbody>
-        ${pers.map(c => `<tr><td><b>${esc(c.nome)}</b></td><td class="num">${c.g}</td><td class="num">${c.v}</td><td class="num">${pct(c.v, c.g)}<span class="barretta"><i style="width:${c.v / c.g * 100}%"></i></span></td><td class="num">${B.fmt$(c.asta / c.g)}</td><td class="num">${B.fmt$(c.astaMax)}</td><td class="num">${B.fmt$(c.vincita / c.g)}</td></tr>`).join('')}
+        ${pers.map(c => `<tr><td><a href="#/personaggio/${B.slug(c.nome)}"><b>${esc(c.nome)}</b></a></td><td class="num">${c.g}</td><td class="num">${c.v}</td><td class="num">${pct(c.v, c.g)}<span class="barretta"><i style="width:${c.v / c.g * 100}%"></i></span></td><td class="num">${B.fmt$(c.asta / c.g)}</td><td class="num">${B.fmt$(c.astaMax)}</td><td class="num">${B.fmt$(c.vincita / c.g)}</td></tr>`).join('')}
         </tbody></table></div></section>`;
   };
 
@@ -494,11 +586,11 @@
   };
 
   // ---------------- router ----------------
-  const NAV = [['home', 'Saloon'], ['classifica', 'Classifica'], ['tornei', 'Tornei'], ['giocatori', 'Giocatori'], ['duello', 'Duello'], ['partite', 'Statistiche di gioco'], ['regolamento', 'Regolamento']];
+  const NAV = [['home', 'Saloon'], ['classifica', 'Classifica'], ['tornei', 'Tornei'], ['giocatori', 'Giocatori'], ['personaggi', 'Personaggi'], ['duello', 'Duello'], ['partite', 'Statistiche di gioco'], ['regolamento', 'Regolamento']];
   function render() {
     const parti = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
     const pag = PAGINE[parti[0]] ? parti[0] : 'home';
-    const att = { torneo: 'tornei', giocatore: 'giocatori', sfida: 'duello' }[pag] || pag;
+    const att = { torneo: 'tornei', giocatore: 'giocatori', sfida: 'duello', personaggio: 'personaggi' }[pag] || pag;
     $('#nav').innerHTML = NAV.map(([k, l]) => `<a href="#/${k === 'home' ? '' : k}" class="${k === att ? 'on' : ''}">${l}</a>`).join('');
     $('#app').innerHTML = PAGINE[pag](...parti.slice(1));
     if (PAGINE[pag].dopo) PAGINE[pag].dopo(...parti.slice(1));

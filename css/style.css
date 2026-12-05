@@ -354,3 +354,28 @@ footer .sep{display:block;margin:0 auto 14px;width:140px;height:14px;
   .scheda-g .d{white-space:nowrap}
 }
 @media (max-width:640px){ .grafico text{font-size:21px} .duellante .nome-du{font-size:16px} }
+
+/* pagina Personaggi */
+.griglia-pers{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.pers-carta{display:block;text-decoration:none;text-align:center;padding:10px;border-radius:8px;background:rgba(255,255,255,.3);border:1px dashed var(--paper-edge);transition:transform .15s}
+.pers-carta:hover{transform:translateY(-3px);border-color:var(--red)}
+.pers-img{display:block;width:100%;aspect-ratio:63/98;object-fit:cover;border-radius:7px;box-shadow:0 6px 14px -6px rgba(0,0,0,.6)}
+.pers-vuota{display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(135deg,#6b4325 0 14px,#5a381e 14px 16px);box-shadow:inset 0 0 0 4px var(--paper-3)}
+.pers-vuota span{font-family:var(--f-wanted);font-size:34px;color:var(--paper)}
+.pers-nome{font-family:var(--f-titolo);font-size:15px;margin:8px 0 2px;line-height:1.15}
+.pers-dati{font-size:12.5px;color:var(--ink-2)}
+.rec-griglia{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.rec-pers{display:flex;gap:10px;align-items:center;text-decoration:none;padding:12px}
+.pers-mini{width:52px;flex:0 0 52px;aspect-ratio:63/98;object-fit:cover;border-radius:5px}
+.pers-mini.pers-vuota span{font-size:16px}
+.pers-testa{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.pers-img.grande{width:130px}
+.pers-titolo{font-family:var(--f-wanted);font-weight:400;font-size:clamp(30px,5vw,46px);margin:0;line-height:1;color:var(--red-d)}
+.pers-ab{margin:8px 0 0;max-width:560px;font-style:italic}
+@media (max-width:900px){.rec-griglia{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){
+  .griglia-pers{grid-template-columns:repeat(2,1fr);gap:10px}
+  .rec-griglia{grid-template-columns:1fr;gap:10px}
+  .pers-img.grande{width:96px}
+  .pers-testa{gap:12px}
+}

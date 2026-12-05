@@ -31,6 +31,26 @@
     'Sean Mallory', 'Tequila Joe', 'Vera Custer'
   ];
 
+  // schede dei personaggi del gioco base: punti vita e abilità (in breve)
+  const INFO_PERSONAGGI = {
+    'Bart Cassidy': { pv: 4, ab: 'Ogni volta che perde un punto vita, pesca una carta dal mazzo.' },
+    'Black Jack': { pv: 4, ab: 'Mostra la seconda carta pescata: se è Cuori o Quadri, pesca un\'altra carta.' },
+    'Calamity Janet': { pv: 4, ab: 'Può usare le carte BANG! come Mancato! e viceversa.' },
+    'El Gringo': { pv: 3, ab: 'Quando un giocatore gli fa perdere un punto vita, pesca una carta dalla mano di quel giocatore.' },
+    'Jesse Jones': { pv: 4, ab: 'Può pescare la prima carta dalla mano di un altro giocatore.' },
+    'Jourdonnais': { pv: 4, ab: 'È come se avesse sempre un Barile in gioco.' },
+    'Kit Carlson': { pv: 4, ab: 'Guarda le prime tre carte del mazzo e ne tiene due.' },
+    'Lucky Duke': { pv: 4, ab: 'Quando deve "estrarre", gira due carte e sceglie quella che preferisce.' },
+    'Paul Regret': { pv: 3, ab: 'È come se avesse sempre un Mustang in gioco.' },
+    'Pedro Ramirez': { pv: 4, ab: 'Può pescare la prima carta dalla pila degli scarti.' },
+    'Rose Doolan': { pv: 4, ab: 'È come se avesse sempre un Mirino in gioco.' },
+    'Sid Ketchum': { pv: 4, ab: 'Può scartare due carte per recuperare un punto vita, anche fuori dal suo turno.' },
+    'Slab the Killer': { pv: 4, ab: 'Per annullare un suo BANG! servono due Mancato!.' },
+    'Suzy Lafayette': { pv: 4, ab: 'Quando resta senza carte in mano, pesca una carta.' },
+    'Vulture Sam': { pv: 4, ab: 'Quando un giocatore viene eliminato, prende tutte le sue carte.' },
+    'Willy the Kid': { pv: 4, ab: 'Può giocare quante carte BANG! vuole nel suo turno.' }
+  };
+
   // Regolamento da torneo 2026-27 (fase a punteggio). Sovrascrivibile da dati.json → config.regole
   const REGOLE_DEFAULT = {
     vincite: { // $ per numero di giocatori al tavolo
@@ -292,5 +312,5 @@
     return out;
   }
 
-  g.BANG = { RUOLI, FAZIONI, ESITI, PERSONAGGI_BASE, PERSONAGGI_DODGE, REGOLE_DEFAULT, regole, vincita, turniDi, norm, titolo, slug, fmt$, fmtN, fmtData, fmtDataLunga, stagione, indice, calcola, confronto, rivali, parseRisultati };
+  g.BANG = { RUOLI, FAZIONI, ESITI, PERSONAGGI_BASE, PERSONAGGI_DODGE, INFO_PERSONAGGI, REGOLE_DEFAULT, regole, vincita, turniDi, norm, titolo, slug, fmt$, fmtN, fmtData, fmtDataLunga, stagione, indice, calcola, confronto, rivali, parseRisultati };
 })(window);
