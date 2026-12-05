@@ -222,10 +222,10 @@
       const v = val[i] || {};
       h += `<tr data-i="${i}"><td><b>${i + 1}</b></td>
         <td><input class="in" data-c="nome" list="dlTavolo" value="${esc(v.nome || '')}" placeholder="NOME COGNOME"></td>
-        <td><input class="in" data-c="personaggio" list="dlPersonaggi" value="${esc(v.personaggio || '')}"></td>
+        <td><input class="in" data-c="personaggio" list="dlPersonaggi" placeholder="Personaggio" value="${esc(v.personaggio || '')}"></td>
         <td>${i === 0 ? '<span class="ruolo sceriffo">Sceriffo</span><input type="hidden" data-c="ruolo" value="sceriffo">' :
           `<select class="in" data-c="ruolo"><option value=""></option>${['vice', 'fuorilegge', 'rinnegato'].map(r => `<option value="${r}" ${v.ruolo === r ? 'selected' : ''}>${B.RUOLI[r].nome}</option>`).join('')}</select>`}</td>
-        <td><input class="in" data-c="asta" type="number" min="0" step="10" value="${v.asta != null ? v.asta : ''}" style="width:96px;text-align:right"></td>
+        <td><input class="in" data-c="asta" type="number" inputmode="numeric" min="0" step="10" placeholder="$ asta" value="${v.asta != null ? v.asta : ''}" style="width:96px;text-align:right"></td>
         <td class="num" data-c="vinti"></td></tr>`;
     }
     $('#pRighe').innerHTML = h;
@@ -266,8 +266,8 @@
     const S = B.calcola(DATI);
     const tt = S.tornei.find(x => x.id === t.id);
     const pts = S.partite.filter(p => p.torneo.id === t.id).sort((a, b) => (a.turno - b.turno) || (a.tavolo - b.tavolo));
-    $('#elencoPartite').innerHTML = pts.length ? `<div class="tab-wrap"><table class="t mini"><thead><tr><th>Turno</th><th>Tavolo</th><th>Esito</th><th>Giocatori</th><th></th></tr></thead><tbody>
-      ${pts.map(p => `<tr><td>${esc(p.turno)}</td><td>${esc(p.tavolo)}</td><td>${p.esito ? esc(B.ESITI[p.esito].nome) : '<span class="pill ko">manca</span>'}</td><td>${p.giocatori.map(x => esc(B.titolo(x.nome))).join(', ')}</td>
+    $('#elencoPartite').innerHTML = pts.length ? `<div class="tab-wrap"><table class="t mini"><thead><tr><th>Turno</th><th>Tavolo</th><th>Esito</th><th class="opz">Giocatori</th><th></th></tr></thead><tbody>
+      ${pts.map(p => `<tr><td>${esc(p.turno)}</td><td>${esc(p.tavolo)}</td><td>${p.esito ? esc(B.ESITI[p.esito].nome) : '<span class="pill ko">manca</span>'}${p.mezzogiorno ? ' ☀' : ''}</td><td class="opz">${p.giocatori.map(x => esc(B.titolo(x.nome))).join(', ')}</td>
         <td style="white-space:nowrap;text-align:right"><button class="btn sec pic" data-pmod="${p.idx}">Modifica</button> <button class="x" data-pdel="${p.idx}" title="Elimina">✖</button></td></tr>`).join('')}
       </tbody></table></div><p class="nota">Previsti circa ${tt.nTurni} turni × ${Math.max(1, Math.round(t.classifica.length / 6))} tavoli.</p>` : '<p class="nota">Nessuna partita inserita per questo torneo.</p>';
     $$('[data-pdel]').forEach(b => b.onclick = () => { if (!confirm('Eliminare questa partita?')) return; t.partite.splice(+b.dataset.pdel, 1); partitaInModifica = null; segnaModifica(); disegnaPartite(); });
@@ -288,6 +288,7 @@
     $('#pTurno').value = p.turno || ''; $('#pTavolo').value = p.tavolo || '';
     $$('input[name=esito]').forEach(r => r.checked = r.value === p.esito);
     $$('input[name=smz]').forEach(r => r.checked = +r.value === (+p.smazzate || 0));
+    $('#pTempo').checked = !!p.mezzogiornoTempo;
     nGiocatori = Math.min(7, Math.max(5, p.giocatori.length));
     disegnaRighe(p.giocatori);
     $('#btnSalvaPartita').textContent = 'Aggiorna partita';
@@ -295,7 +296,7 @@
   }
   function svuota() {
     partitaInModifica = null; $('#btnSalvaPartita').textContent = 'Salva partita';
-    $$('input[name=esito]').forEach(r => r.checked = false); $$('input[name=smz]').forEach(r => r.checked = r.value === '0');
+    $$('input[name=esito]').forEach(r => r.checked = false); $$('input[name=smz]').forEach(r => r.checked = r.value === '0'); $('#pTempo').checked = false;
     $('#pRighe').innerHTML = ''; disegnaRighe();
   }
   $('#btnNuovaPartita').onclick = svuota;
@@ -306,7 +307,7 @@
     if (!esitoSel() && !confirm('Non hai indicato chi ha vinto. Salvare comunque?')) return;
     const p = {
       turno: parseInt($('#pTurno').value, 10) || null, tavolo: parseInt($('#pTavolo').value, 10) || null,
-      esito: esitoSel(), smazzate: +(document.querySelector('input[name=smz]:checked') || { value: 0 }).value,
+      esito: esitoSel(), smazzate: +(document.querySelector('input[name=smz]:checked') || { value: 0 }).value, mezzogiornoTempo: $('#pTempo').checked,
       giocatori: righe.map(r => ({ nome: r.nome, personaggio: r.personaggio, ruolo: r.ruolo, asta: r.asta || 0 }))
     };
     t.partite = t.partite || [];

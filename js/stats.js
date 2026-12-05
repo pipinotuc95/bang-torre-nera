@@ -170,6 +170,38 @@
     lista.sort((a, b) => b.totale - a.totale || b.media - a.media || (a.migliorPos || 99) - (b.migliorPos || 99));
     lista.forEach((p, i) => p.rank = i + 1);
 
+    // Classifica Saloon: contano solo i migliori N risultati di ogni giocatore
+    const N = (cfg.miglioriRisultati || 5);
+    lista.forEach(p => {
+      const migl = p.storico.slice().sort((a, b) => b.dollari - a.dollari).slice(0, N);
+      p.totaleSaloon = migl.reduce((a, x) => a + x.dollari, 0);
+      p.contatiSaloon = migl.length;
+      p.scartatiSaloon = p.storico.length - migl.length;
+      p.scartoSaloon = p.totale - p.totaleSaloon;
+      p.idSaloon = new Set(migl.map(x => x.torneo.id));
+    });
+    lista.slice().sort((a, b) => b.totaleSaloon - a.totaleSaloon || b.media - a.media || (a.migliorPos || 99) - (b.migliorPos || 99))
+      .forEach((p, i) => p.rankSaloon = i + 1);
+
+    // movimenti rispetto a prima dell'ultimo torneo (▲ sale, ▼ scende, NEW = nuovo)
+    const ultimo = tornei.length > 1 ? tornei[tornei.length - 1].id : null;
+    lista.forEach(p => {
+      const prima = p.storico.filter(x => x.torneo.id !== ultimo);
+      p.prima = prima.length ? {
+        totale: prima.reduce((a, x) => a + x.dollari, 0),
+        saloon: prima.slice().sort((a, b) => b.dollari - a.dollari).slice(0, N).reduce((a, x) => a + x.dollari, 0),
+        media: prima.reduce((a, x) => a + x.dollari, 0) / prima.length
+      } : null;
+    });
+    const prec = lista.filter(p => p.prima);
+    prec.slice().sort((a, b) => b.prima.totale - a.prima.totale || b.prima.media - a.prima.media).forEach((p, i) => p.rankPrima = i + 1);
+    prec.slice().sort((a, b) => b.prima.saloon - a.prima.saloon || b.prima.media - a.prima.media).forEach((p, i) => p.rankSaloonPrima = i + 1);
+    lista.forEach(p => {
+      p.nuovo = !!ultimo && !p.prima;
+      p.mov = ultimo && p.prima ? p.rankPrima - p.rank : 0;
+      p.movSaloon = ultimo && p.prima ? p.rankSaloonPrima - p.rankSaloon : 0;
+    });
+
     // statistiche partite
     const perFazione = { legge: 0, fuorilegge: 0, rinnegato: 0 };
     const perEsito = { legge: 0, legge_duello: 0, fuorilegge: 0, rinnegato: 0 };
@@ -178,10 +210,14 @@
     const ruoli = {};
     const posti = {};
     const smazzate = { 0: 0, 1: 0, 2: 0, 3: 0 };
+    const mezzogiorno = { tot: 0, smazzate: 0, tempo: 0 };
     partite.forEach(pt => {
       if (pt.fazione) perFazione[pt.fazione]++;
       if (pt.esito && perEsito[pt.esito] != null) perEsito[pt.esito]++;
       if (pt.smazzate != null && pt.smazzate !== '') smazzate[Math.min(3, +pt.smazzate)]++;
+      pt.mezzSmazzate = +pt.smazzate >= 3; pt.mezzTempo = !!pt.mezzogiornoTempo;
+      pt.mezzogiorno = pt.mezzSmazzate || pt.mezzTempo;
+      if (pt.mezzogiorno) { mezzogiorno.tot++; if (pt.mezzTempo) mezzogiorno.tempo++; else mezzogiorno.smazzate++; }
       const nn = perNumero[pt.n] = perNumero[pt.n] || { tot: 0, legge: 0, fuorilegge: 0, rinnegato: 0 };
       nn.tot++; if (pt.fazione) nn[pt.fazione]++;
       pt.giocatori.forEach(x => {
@@ -211,7 +247,7 @@
     tuttiDollari.sort((a, b) => b.dollari - a.dollari);
 
     return {
-      cfg, R, tornei, giocatori: lista, partite, perFazione, perEsito, perNumero, posti, smazzate,
+      cfg, R, tornei, giocatori: lista, partite, perFazione, perEsito, perNumero, posti, smazzate, mezzogiorno, nMigliori: N, ultimoTorneo: ultimo ? tornei[tornei.length - 1] : null,
       personaggi: Object.values(personaggi).sort((a, b) => b.g - a.g || b.v - a.v),
       ruoli, tuttiDollari, tutteStagioni, tutteSedi,
       totDollari: tornei.reduce((a, t) => a + t.totale, 0),

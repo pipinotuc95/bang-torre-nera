@@ -39,7 +39,7 @@
   // ---------------- grafici SVG ----------------
   function graficoLinea(punti, o = {}) {
     if (!punti.length) return '';
-    const W = 640, H = o.h || 220, m = { l: 52, r: 16, t: 14, b: 34 };
+    const W = 640, H = o.h || 220, mob = innerWidth < 640, m = { l: mob ? 84 : 52, r: 16, t: 14, b: mob ? 44 : 34 };
     const iw = W - m.l - m.r, ih = H - m.t - m.b;
     const yMin = o.yMin != null ? o.yMin : 0;
     let yMax = o.yMax, autoTicks = null;
@@ -104,7 +104,7 @@
 
   PAGINE.home = () => {
     const ult = S.tornei[S.tornei.length - 1];
-    const top = S.giocatori.slice(0, 10);
+    const top = S.giocatori.slice().sort((x, y) => x.rankSaloon - y.rankSaloon).slice(0, 10);
     const piuPresenze = S.giocatori.slice().sort((a, b) => b.presenze - a.presenze || b.totale - a.totale)[0];
     const record = S.tuttiDollari[0];
     const recP = record && S.giocatori.find(g => g.key === B.norm(record.nome));
@@ -127,15 +127,15 @@
           <p style="text-align:center;margin:14px 0 0"><a class="btn sec pic" href="#/torneo/${ult.id}">Classifica completa →</a></p>` : vuoto('Nessun torneo ancora.')}
         </section>
         <section class="carta chiodi">
-          <h2><span class="kicker">Classifica generale</span>I più ricercati</h2>
+          <h2><span class="kicker">Classifica Saloon · migliori ${S.nMigliori} risultati</span>I più ricercati</h2>
           <div class="tab-wrap"><table class="t"><thead><tr><th>#</th><th>Giocatore</th><th class="num">Tornei</th><th class="num">Totale</th></tr></thead><tbody>
-          ${top.map(p => `<tr><td class="pos ${posCls(p.rank)}">${p.rank}</td><td>${lnkG(p)}</td><td class="num">${p.presenze}</td><td class="num"><b>${B.fmt$(p.totale)}</b></td></tr>`).join('')}
+          ${top.map(p => `<tr><td class="pos ${posCls(p.rankSaloon)}">${p.rankSaloon}${freccia(p, p.movSaloon)}</td><td>${lnkG(p)}</td><td class="num">${p.presenze}</td><td class="num"><b>${B.fmt$(p.totaleSaloon)}</b></td></tr>`).join('')}
           </tbody></table></div>
           <p style="text-align:right;margin:12px 0 0"><a class="btn sec pic" href="#/classifica">Tutta la classifica →</a></p>
         </section>
       </div>
       <h2 class="titolo-sezione">Albo dei record</h2>
-      <div class="griglia g3" style="gap:16px">
+      <div class="griglia g3 record" style="gap:16px">
         ${[
           record && { t: 'Taglia più alta in un torneo', v: B.fmt$(record.dollari), n: recP ? lnkG(recP) : esc(B.titolo(record.nome)), s: `${esc(record.torneo.sede)}, ${B.fmtData(record.torneo.data)}` },
           piuVittorie && { t: 'Più tornei vinti', v: piuVittorie.vittorie, n: lnkG(piuVittorie), s: `${piuVittorie.podi} ${piuVittorie.podi === 1 ? 'podio' : 'podi'} in ${piuVittorie.presenze} ${piuVittorie.presenze === 1 ? 'torneo' : 'tornei'}` },
@@ -158,24 +158,69 @@
       <div class="legenda">${['legge', 'fuorilegge', 'rinnegato'].map(f => `<span><i style="background:${COL[f]}"></i>${B.FAZIONI[f].nome}</span>`).join('')}</div></div></div>`;
   }
 
-  PAGINE.classifica = () => {
-    const mediaMin = S.cfg.minPresenzeMedia || 2;
-    const cols = [
-      { k: 'rank', l: '#', num: false }, { k: 'nome', l: 'Giocatore' }, { k: 'presenze', l: 'Tornei', num: true },
-      { k: 'totale', l: 'Totale $', num: true }, { k: 'media', l: 'Media $', num: true }, { k: 'migliorDollari', l: 'Record $', num: true },
-      { k: 'vittorie', l: 'Vittorie', num: true }, { k: 'podi', l: 'Podi', num: true }, { k: 'top10', l: 'Top 10', num: true },
-      { k: 'migliorPos', l: 'Miglior pos.', num: true }, { k: 'indiceMedio', l: 'Indice piazz.', num: true }
-    ];
+  // ---------------- CLASSIFICHE ----------------
+  const COLS = {
+    saloon: [
+      { k: 'rankSaloon', l: '#' }, { k: 'nome', l: 'Giocatore' }, { k: 'totaleSaloon', l: 'Saloon $', num: true },
+      { k: 'contatiSaloon', l: 'Risultati', num: true }, { k: 'scartoSaloon', l: 'Scartati $', num: true, opz: 1 },
+      { k: 'totale', l: 'Totale $', num: true, opz: 1 }, { k: 'presenze', l: 'Tornei', num: true, opz: 1 },
+      { k: 'vittorie', l: 'Vittorie', num: true, opz: 1 }, { k: 'podi', l: 'Podi', num: true, opz: 1 }
+    ],
+    generale: [
+      { k: 'rank', l: '#' }, { k: 'nome', l: 'Giocatore' }, { k: 'totale', l: 'Totale $', num: true },
+      { k: 'presenze', l: 'Tornei', num: true }, { k: 'media', l: 'Media $', num: true, opz: 1 }, { k: 'migliorDollari', l: 'Record $', num: true, opz: 1 },
+      { k: 'vittorie', l: 'Vittorie', num: true, opz: 1 }, { k: 'podi', l: 'Podi', num: true, opz: 1 }, { k: 'top10', l: 'Top 10', num: true, opz: 1 },
+      { k: 'migliorPos', l: 'Miglior pos.', num: true, opz: 1 }, { k: 'indiceMedio', l: 'Indice piazz.', num: true, opz: 1 }
+    ]
+  };
+  // freccia di movimento in classifica
+  const freccia = (p, m) => p.nuovo ? '<span class="mov nuovo" title="Nuovo in classifica">NEW</span>'
+    : m > 0 ? `<span class="mov su" title="Sale di ${m}">▲${m}</span>`
+    : m < 0 ? `<span class="mov giu" title="Scende di ${-m}">▼${-m}</span>`
+    : (S.ultimoTorneo ? '<span class="mov fermo" title="Stessa posizione">=</span>' : '');
+  const CELLA = {
+    rankSaloon: p => `<td class="pos ${posCls(p.rankSaloon)}">${p.rankSaloon}${freccia(p, p.movSaloon)}</td>`,
+    rank: p => `<td class="pos ${posCls(p.rank)}">${p.rank}${freccia(p, p.mov)}</td>`,
+    nome: p => `<td class="nome-c">${lnkG(p)}</td>`,
+    totaleSaloon: p => `<td class="num"><b>${B.fmt$(p.totaleSaloon)}</b></td>`,
+    contatiSaloon: p => `<td class="num">${p.contatiSaloon}<span class="dim mini">/${S.nMigliori}</span></td>`,
+    scartoSaloon: p => `<td class="num opz">${p.scartoSaloon ? B.fmt$(p.scartoSaloon) : '<span class="dim">–</span>'}</td>`,
+    totale: (p, tipo) => `<td class="num ${tipo === 'saloon' ? 'opz' : ''}">${tipo === 'generale' ? `<b>${B.fmt$(p.totale)}</b>` : B.fmt$(p.totale)}</td>`,
+    presenze: (p, tipo) => `<td class="num ${tipo === 'saloon' ? 'opz' : ''}">${p.presenze}</td>`,
+    media: p => `<td class="num opz">${B.fmt$(p.media)}</td>`,
+    migliorDollari: p => `<td class="num opz">${B.fmt$(p.migliorDollari)}</td>`,
+    vittorie: p => `<td class="num opz">${p.vittorie || '<span class="dim">0</span>'}</td>`,
+    podi: p => `<td class="num opz">${p.podi || '<span class="dim">0</span>'}</td>`,
+    top10: p => `<td class="num opz">${p.top10}</td>`,
+    migliorPos: p => `<td class="num opz">${p.migliorPos ?? '–'}°</td>`,
+    indiceMedio: p => `<td class="num opz">${B.fmtN(p.indiceMedio)}<span class="barretta"><i style="width:${p.indiceMedio}%"></i></span></td>`
+  };
+
+  PAGINE.classifica = (tipo) => {
+    tipo = tipo === 'generale' ? 'generale' : 'saloon';
+    const N = S.nMigliori;
+    const intro = tipo === 'saloon'
+      ? `<h2><span class="kicker">Contano i migliori ${N} risultati di ogni giocatore</span>Classifica Saloon</h2>
+         <p class="nota" style="margin-top:-6px">Per ogni giocatore si sommano i $ dei suoi ${N} tornei migliori: chi ne ha giocati di più non è avvantaggiato solo dalle presenze.</p>`
+      : `<h2><span class="kicker">Somma dei $ in tutti i tornei</span>Classifica generale</h2>
+         <p class="nota" style="margin-top:-6px"><b>Indice di piazzamento</b>: 100 = primo, 0 = ultimo, così tornei di dimensioni diverse sono confrontabili.</p>`;
     return `${filtriHtml()}
+      <div class="schede-class">
+        <a href="#/classifica" class="${tipo === 'saloon' ? 'on' : ''}">★ Classifica Saloon</a>
+        <a href="#/classifica/generale" class="${tipo === 'generale' ? 'on' : ''}">Classifica generale</a>
+      </div>
       <section class="carta">
-        <h2><span class="kicker">Somma dei $ in tutti i tornei</span>Classifica generale</h2>
-        <p class="nota" style="margin-top:-6px">Clicca sulle intestazioni per ordinare. <b>Indice di piazzamento</b>: 100 = primo, 0 = ultimo, così tornei di dimensioni diverse sono confrontabili.</p>
+        ${intro}
         <input class="cerca" id="cercaClass" placeholder="Cerca un pistolero…" style="margin:6px 0 12px">
-        <div class="tab-wrap"><table class="t" id="tabClass"><thead><tr>${cols.map(c => `<th data-k="${c.k}" class="${c.num ? 'num' : ''}">${c.l}</th>`).join('')}</tr></thead><tbody></tbody></table></div>
+        ${S.ultimoTorneo ? `<p class="nota" style="margin:0 0 8px"><span class="mov su">▲</span> <span class="mov giu">▼</span> posizioni guadagnate o perse con l'ultimo torneo (${B.fmtData(S.ultimoTorneo.data)}).</p>` : ''}
+        <p class="nota solo-mobile">Tocca le intestazioni per ordinare · gira il telefono per vedere più colonne.</p>
+        <div class="tab-wrap"><table class="t t-class" id="tabClass"><thead><tr>${COLS[tipo].map(c => `<th data-k="${c.k}" class="${c.num ? 'num' : ''} ${c.opz ? 'opz' : ''}">${c.l}</th>`).join('')}</tr></thead><tbody></tbody></table></div>
       </section>`;
   };
-  PAGINE.classifica.dopo = () => {
-    let k = 'rank', asc = true;
+  PAGINE.classifica.dopo = (tipo) => {
+    tipo = tipo === 'generale' ? 'generale' : 'saloon';
+    const cols = COLS[tipo];
+    let k = cols[0].k, asc = true;
     const tb = $('#tabClass tbody'), q = $('#cercaClass');
     const disegna = () => {
       const f = B.norm(q.value);
@@ -184,21 +229,16 @@
         const r = typeof va === 'string' ? va.localeCompare(vb) : (va ?? 1e9) - (vb ?? 1e9);
         return asc ? r : -r;
       });
-      tb.innerHTML = arr.map(p => `<tr><td class="pos ${posCls(p.rank)}">${p.rank}</td><td>${lnkG(p)}</td><td class="num">${p.presenze}</td>
-        <td class="num"><b>${B.fmt$(p.totale)}</b></td><td class="num">${B.fmt$(p.media)}</td><td class="num">${B.fmt$(p.migliorDollari)}</td>
-        <td class="num">${p.vittorie || '<span class="dim">0</span>'}</td><td class="num">${p.podi || '<span class="dim">0</span>'}</td><td class="num">${p.top10}</td>
-        <td class="num">${p.migliorPos ?? '–'}°</td><td class="num">${B.fmtN(p.indiceMedio)}<span class="barretta"><i style="width:${p.indiceMedio}%"></i></span></td></tr>`).join('') || `<tr><td colspan="11">${vuoto('Nessuno con questo nome.')}</td></tr>`;
-      document.querySelectorAll('#tabClass th').forEach(th => th.classList.toggle('ord', th.dataset.k === k));
-      document.querySelectorAll('#tabClass th').forEach(th => th.classList.toggle('asc', th.dataset.k === k && asc));
+      tb.innerHTML = arr.map(p => `<tr>${cols.map(c => CELLA[c.k](p, tipo)).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length}">${vuoto('Nessuno con questo nome.')}</td></tr>`;
+      document.querySelectorAll('#tabClass th').forEach(th => { th.classList.toggle('ord', th.dataset.k === k); th.classList.toggle('asc', th.dataset.k === k && asc); });
     };
     document.querySelectorAll('#tabClass th[data-k]').forEach(th => th.onclick = () => {
       const nk = th.dataset.k;
-      if (nk === k) asc = !asc; else { k = nk; asc = ['rank', 'nome', 'migliorPos'].includes(nk); }
+      if (nk === k) asc = !asc; else { k = nk; asc = ['rank', 'rankSaloon', 'nome', 'migliorPos'].includes(nk); }
       disegna();
     });
     q.oninput = disegna; disegna();
   };
-
   PAGINE.tornei = () => `${filtriHtml()}
     <div class="manifesti">${S.tornei.slice().reverse().map((t, i) => `
       <a class="carta manifesto chiodi" href="#/torneo/${t.id}" style="--rot:${[-1.2, .8, -.5, 1.1][i % 4]}deg">
@@ -244,7 +284,7 @@
     const es = B.ESITI[pt.esito];
     return `<div style="border:1px dashed var(--ink-2);border-radius:4px;padding:10px 12px;margin-bottom:12px;background:rgba(255,255,255,.25)">
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px"><b style="font-family:var(--f-titolo);font-weight:400">Tavolo ${esc(pt.tavolo || '?')}</b>
-      <span>${es ? `<span class="chip" style="border-color:${COL[es.fazione]};color:${COL[es.fazione]}">${esc(es.nome)}</span>` : ''} ${pt.smazzate >= 3 ? '<span class="chip" title="Mezzogiorno di fuoco">☀ Mezzogiorno di fuoco</span>' : ''}</span></div>
+      <span>${es ? `<span class="chip" style="border-color:${COL[es.fazione]};color:${COL[es.fazione]}">${esc(es.nome)}</span>` : ''} ${pt.mezzogiorno ? `<span class="chip" title="Mezzogiorno di fuoco">☀ Mezzogiorno di fuoco${pt.mezzTempo ? ' (30 min)' : ''}</span>` : ''}</span></div>
       <div class="tab-wrap"><table class="t mini"><thead><tr><th>#</th><th>Giocatore</th><th>Personaggio</th><th>Ruolo</th><th class="num">Asta</th><th class="num">Vinti</th></tr></thead><tbody>
       ${pt.giocatori.map(x => { const p = S.giocatori.find(g => g.key === B.norm(x.nome));
         return `<tr style="${x.vinta ? 'font-weight:600' : ''}"><td>${x.posto}</td><td>${p ? lnkG(p) : esc(x.nome)}</td><td>${esc(x.personaggio || '')}</td><td>${x.ruolo ? `<span class="ruolo ${x.ruolo}">${B.RUOLI[x.ruolo].nome}</span>` : ''}</td><td class="num">${x.asta ? B.fmt$(x.asta) : ''}</td><td class="num">${x.vincita ? B.fmt$(x.vincita) : '<span class="dim">–</span>'}</td></tr>`; }).join('')}
@@ -259,7 +299,7 @@
     const q = $('#cercaG'), box = $('#listaG');
     const d = () => { const f = B.norm(q.value);
       const arr = S.giocatori.filter(p => !f || p.key.includes(f)).sort((a, b) => a.nome.localeCompare(b.nome));
-      box.innerHTML = arr.map(p => `<a class="carta scheda-g" href="#/giocatore/${p.slug}">${avatar(p)}<span><span class="n">${esc(p.nome)}</span><br><span class="d">${p.rank}° · ${p.presenze} ${p.presenze === 1 ? 'torneo' : 'tornei'} · ${B.fmt$(p.totale)}</span></span></a>`).join('') || vuoto('Nessuno trovato.'); };
+      box.innerHTML = arr.map(p => `<a class="carta scheda-g" href="#/giocatore/${p.slug}">${avatar(p)}<span><span class="n">${esc(p.nome)}</span><br><span class="d">${p.rankSaloon}° · ${p.presenze} ${p.presenze === 1 ? 'torneo' : 'tornei'} · ${B.fmt$(p.totale)}</span></span></a>`).join('') || vuoto('Nessuno trovato.'); };
     q.oninput = d; d();
   };
 
@@ -274,12 +314,12 @@
     const pers = Object.entries(p.personaggi).sort((a, b) => b[1].g - a[1].g);
     return `
       <section class="carta chiodi"><div class="profilo-testa">${MINI[p.slug] ? `<button class="carta-gioc" id="cartaGioc" title="Ingrandisci la carta"><img src="${MINI[p.slug]}" alt="Carta di ${esc(p.nome)}"></button>` : `<span class="avatar">${iniziali(p.nome)}</span>`}<div>
-        <div class="mini" style="font-family:var(--f-mono);letter-spacing:2px;color:var(--red)">WANTED · ${p.rank}° NELLA CLASSIFICA GENERALE</div>
+        <div class="mini" style="font-family:var(--f-mono);letter-spacing:2px;color:var(--red)">WANTED · ${p.rankSaloon}° CLASSIFICA SALOON · ${p.rank}° GENERALE</div>
         <h1>${esc(p.nome)}</h1>
         <div class="chips">${p.vittorie ? `<span class="chip">🏆 ${p.vittorie} ${p.vittorie === 1 ? 'torneo vinto' : 'tornei vinti'}</span>` : ''}${p.podi ? `<span class="chip">⭐ ${p.podi} ${p.podi === 1 ? 'podio' : 'podi'}</span>` : ''}${p.personaggioPreferito ? `<span class="chip">🤠 ${esc(p.personaggioPreferito)}</span>` : ''}</div>
       </div></div></section>
       <div style="margin-top:22px">${kpi([
-        { v: B.fmt$(p.totale), l: 'Taglia totale' }, { v: p.presenze, l: 'Tornei' }, { v: B.fmt$(p.media), l: 'Media a torneo' },
+        { v: B.fmt$(p.totaleSaloon), l: 'Classifica Saloon', s: `${p.rankSaloon}° · migliori ${p.contatiSaloon} risultati` }, { v: B.fmt$(p.totale), l: 'Taglia totale', s: `${p.rank}° in generale` }, { v: p.presenze, l: 'Tornei' }, { v: B.fmt$(p.media), l: 'Media a torneo' },
         { v: p.migliorPos ? p.migliorPos + '°' : '–', l: 'Miglior piazzamento' }, { v: B.fmtN(p.indiceMedio), l: 'Indice piazz. medio', s: '100 = sempre primo' },
         ...(p.nPartite ? [{ v: pct(p.partiteVinte, p.nPartite), l: 'Partite vinte', s: `${p.partiteVinte} su ${p.nPartite}` }, { v: B.fmt$(p.astaMedia), l: 'Spesa media all\'asta' }] : [])
       ])}</div>
@@ -345,7 +385,9 @@
     const blocco = (tit, righe) => `<div class="vs-blocco"><h3>${tit}</h3>${righe.join('')}</div>`;
 
     const torneo = blocco('Tornei', [
-      riga('Posizione generale', A.rank, Bb.rank, x => x + '°', 'basso'),
+      riga('Classifica Saloon', A.rankSaloon, Bb.rankSaloon, x => x + '°', 'basso'),
+      riga('$ Saloon (migliori ' + S.nMigliori + ')', A.totaleSaloon, Bb.totaleSaloon, B.fmt$),
+      riga('Classifica generale', A.rank, Bb.rank, x => x + '°', 'basso'),
       riga('Taglia totale', A.totale, Bb.totale, B.fmt$),
       riga('Media a torneo', A.media, Bb.media, B.fmt$),
       riga('Record in un torneo', A.migliorDollari, Bb.migliorDollari, B.fmt$),
@@ -380,7 +422,7 @@
     const corpoStat = torneo + gioco;
     const verdetto = pA === pB ? 'Pareggio nelle statistiche!' : `${esc((pA > pB ? A : Bb).nome)} vince ${Math.max(pA, pB)} statistiche su ${pA + pB}`;
     const lato = (p, col) => `<div class="duellante">${MINI[p.slug] ? `<img class="carta-duello" src="${MINI[p.slug]}" alt="">` : `<span class="avatar-sfida" style="${col}">${iniziali(p.nome)}</span>`}
-      <div class="nome-du">${lnkG(p)}</div><div class="mini dim">${p.rank}° in classifica · ${p.presenze} ${p.presenze === 1 ? 'torneo' : 'tornei'}</div></div>`;
+      <div class="nome-du">${lnkG(p)}</div><div class="mini dim">${p.rankSaloon}° Saloon · ${p.rank}° gen. · ${p.presenze} ${p.presenze === 1 ? 'torneo' : 'tornei'}</div></div>`;
 
     return `<section class="carta chiodi"><h2><span class="kicker">Mezzogiorno di fuoco</span>Duello</h2>${scelta}
       <div class="duello-testa">${lato(A, '')}
@@ -409,11 +451,10 @@
     const tot = S.partite.length;
     const pers = S.personaggi;
     const caro = pers.slice().sort((a, b) => b.asta / b.g - a.asta / a.g)[0];
-    const mezz = S.smazzate[3];
-    const conSm = Object.values(S.smazzate).reduce((a, b) => a + b, 0);
+    const M = S.mezzogiorno;
     return `${filtriHtml()}
       ${kpi([{ v: tot, l: 'Partite' }, { v: pct(S.perFazione.legge, tot), l: 'Vittorie Legge' }, { v: pct(S.perFazione.fuorilegge, tot), l: 'Vittorie Fuorilegge' }, { v: pct(S.perFazione.rinnegato, tot), l: 'Vittorie Rinnegato' },
-        { v: conSm ? pct(mezz, conSm) : '–', l: 'Mezzogiorno di fuoco', s: 'partite arrivate alla 4ª smazzata' }])}
+        { v: pct(M.tot, tot), l: 'Mezzogiorno di fuoco', s: M.tot ? `${M.smazzate} per smazzate · ${M.tempo} per tempo (30 min)` : 'per smazzate o dopo 30 minuti' }])}
       <section class="carta">${statFazioni()}</section>
       <div class="griglia g2" style="margin-top:22px">
         <section class="carta"><h2>Ruoli</h2>${barre(Object.keys(B.RUOLI).filter(r => S.ruoli[r]).map(r => ({ l: `<span class="ruolo ${r}">${B.RUOLI[r].nome}</span>`, v: S.ruoli[r].v / S.ruoli[r].g * 100, t: `${pct(S.ruoli[r].v, S.ruoli[r].g)} · media ${B.fmt$(S.ruoli[r].d / S.ruoli[r].g)}`, c: COL[r] || COL[B.RUOLI[r].fazione], tip: `${S.ruoli[r].v} vittorie su ${S.ruoli[r].g}` })), { max: 100 })}
@@ -430,8 +471,8 @@
 
   PAGINE.regolamento = () => {
     const R = S.R, V = R.vincite;
-    const tab = (titolo, righe) => `<div><h3>${titolo}</h3><table class="t"><thead><tr><th>Giocatori al tavolo</th><th class="num">5</th><th class="num">6</th><th class="num">7</th></tr></thead><tbody>
-      ${righe.map(([l, o]) => `<tr><td>${l}</td>${[5, 6, 7].map(n => `<td class="num">${o ? B.fmt$(o[n]) : '<span class="dim">$ 0</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    const tab = (titolo, righe) => `<div><h3>${titolo}</h3><div class="tab-wrap"><table class="t"><thead><tr><th>Giocatori al tavolo</th><th class="num">5</th><th class="num">6</th><th class="num">7</th></tr></thead><tbody>
+      ${righe.map(([l, o]) => `<tr><td>${l}</td>${[5, 6, 7].map(n => `<td class="num">${o ? B.fmt$(o[n]) : '<span class="dim">$ 0</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
     return `<section class="carta chiodi"><h2><span class="kicker">Regolamento da torneo 2026-27 · fase a punteggio</span>Quanto si vince a tavolo</h2>
       <p>Alla Torre Nera il torneo è solo a <b>fase a punteggio</b> (niente finale a duello): la classifica dopo l'ultimo turno è definitiva.</p>
       <div class="griglia g3" style="gap:18px">

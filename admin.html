@@ -35,7 +35,7 @@
   .esiti{display:flex;flex-wrap:wrap;gap:8px}
   .esiti label,.smz label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:2px solid var(--paper-edge);border-radius:4px;background:#fbf3df;cursor:pointer;font-size:14px}
   .esiti input:checked + span,.smz input:checked + span{font-weight:700;color:var(--red-d)}
-  .smz{display:flex;gap:6px}
+  .smz{display:flex;gap:6px;flex-wrap:wrap}
   .pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-family:var(--f-mono)}
   .pill.ok{background:#d7e6c2;color:#2d4a14}.pill.ko{background:#f3cfc8;color:var(--red-d)}
   details summary{cursor:pointer;font-family:var(--f-titolo);font-size:16px;margin:6px 0}
@@ -48,6 +48,27 @@
   .gc .nm{font-family:var(--f-titolo);font-size:14px;line-height:1.15;margin-bottom:6px}
   .gc .az{display:flex;gap:6px;flex-wrap:wrap}
   .x{background:none;border:none;color:var(--red);cursor:pointer;font-size:16px}
+  @media (max-width:640px){
+    .barra-stato .wrap{padding:8px 10px;gap:8px}
+    .barra-stato .tit{font-size:17px;width:100%}
+    .barra-stato .btn{font-size:13px;padding:7px 10px}
+    .schede-tab .btn{flex:1 1 auto;font-size:13px;padding:8px 10px}
+    textarea.in{min-height:160px;font-size:12.5px}
+    table.scheda thead{display:none}
+    table.scheda,table.scheda tbody{display:block}
+    table.scheda tr{display:grid;grid-template-columns:26px 1fr 1fr;gap:6px;padding:10px 0;border-bottom:1px dashed rgba(90,61,40,.4)}
+    table.scheda td{display:block;padding:0!important;border:0!important;text-align:left}
+    table.scheda td:nth-child(1){grid-row:1/4;align-self:center;font-size:18px}
+    table.scheda td:nth-child(2){grid-column:2/4}
+    table.scheda td:nth-child(3){grid-column:2}
+    table.scheda td:nth-child(4){grid-column:3}
+    table.scheda td:nth-child(5){grid-column:2}
+    table.scheda td:nth-child(5) .in{width:100%!important;text-align:left!important}
+    table.scheda td:nth-child(6){grid-column:3;align-self:center}
+    table.scheda td:nth-child(4) .ruolo{display:inline-block;margin-top:8px}
+    .griglia-carte{grid-template-columns:1fr}
+    #msg{left:10px;right:10px;bottom:10px;max-width:none}
+  }
 </style>
 </head>
 <body>
@@ -110,7 +131,11 @@
         <label class="campo"><span>Tavolo n.</span><input class="in" type="number" min="1" id="pTavolo" value="1"></label>
       </div>
       <div class="campo"><span>Chi ha vinto?</span><div class="esiti" id="pEsito"></div></div>
-      <div class="campo"><span>Smazzate (caselle spuntate)</span><div class="smz" id="pSmazzate"></div></div>
+      <div class="riga r2">
+        <div class="campo"><span>Smazzate (caselle spuntate)</span><div class="smz" id="pSmazzate"></div></div>
+        <div class="campo"><span>Mezzogiorno di fuoco a tempo</span><div class="smz"><label><input type="checkbox" id="pTempo"><span>☀ Scattato dopo 30 minuti</span></label></div></div>
+      </div>
+      <p class="nota" style="margin:-4px 0 12px">Il Mezzogiorno di fuoco conta se si arriva alla 3ª casella delle smazzate <b>oppure</b> se è scattato per i 30 minuti di gioco.</p>
       <div class="campo"><span>Giocatori al tavolo</span>
         <div style="display:flex;gap:6px;margin-bottom:6px" id="pNum"><button class="btn sec pic" data-n="5">5 giocatori</button><button class="btn sec pic" data-n="6">6 giocatori</button><button class="btn sec pic" data-n="7">7 giocatori</button></div>
         <div class="tab-wrap"><table class="t scheda"><thead><tr><th>#</th><th>Giocatore</th><th>Personaggio</th><th>Ruolo</th><th class="num">$ pagati asta</th><th class="num">$ vinti</th></tr></thead><tbody id="pRighe"></tbody></table></div>
