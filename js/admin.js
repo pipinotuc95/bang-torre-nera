@@ -253,7 +253,10 @@
     if (n && n < 5) av.push('Il regolamento prevede tavoli da 5, 6 o 7 giocatori.');
     if (t) { const nomi = new Set(t.classifica.map(r => B.norm(r.nome))); const fuori = righe.filter(r => r.nome && !nomi.has(r.nome)); if (fuori.length) av.push('Non presenti nella classifica del torneo: ' + fuori.map(r => esc(r.nome)).join(', ') + ' (controlla come sono scritti).'); }
     const dup = righe.filter(r => r.nome).map(r => r.nome); if (dup.length !== new Set(dup).size) av.push('Un giocatore è inserito due volte.');
-    if (righe.some(r => r.asta != null && r.asta % 10)) av.push('Le offerte all\'asta sono multipli di 10 $.');
+    if (righe.some(r => r.nome && r.asta != null && r.asta % 10)) av.push('Le offerte all\'asta sono multipli di 10 $.');
+    if (righe.some(r => r.nome && r.asta != null && r.asta < 10)) av.push('L\'asta parte da 10 $: nessun personaggio può costare meno.');
+    const senza = righe.filter(r => r.nome && r.asta == null).length;
+    if (senza) av.push(`Manca l'importo dell'asta per ${senza} ${senza === 1 ? 'giocatore' : 'giocatori'}: non verrà contato nelle medie.`);
     $('#pAvvisi').innerHTML = av.map(a => `<div class="avviso err">${a}</div>`).join('');
   }
 

@@ -150,6 +150,7 @@
           x.vinta = !!(faz && RUOLI[x.ruolo] && RUOLI[x.ruolo].fazione === faz);
           x.vincita = vincita(x.ruolo, pt.esito, n, R);
           x.asta = +x.asta || 0;
+          x.astaOk = x.asta >= 10; // l'asta parte da $ 10: 0 o vuoto = dato non inserito
           x.netto = x.vincita - x.asta;
         });
         const rec = Object.assign({}, pt, { torneo: t, idx: i, giocatori: gs, n, fazione: faz });
@@ -158,7 +159,7 @@
           const p = G(x.nome);
           p.partite.push(Object.assign({ partita: rec }, x));
           if (x.ruolo) { const r = p.ruoli[x.ruolo] = p.ruoli[x.ruolo] || { g: 0, v: 0, d: 0 }; r.g++; if (x.vinta) r.v++; r.d += x.vincita; }
-          if (x.personaggio) { const c = p.personaggi[x.personaggio] = p.personaggi[x.personaggio] || { g: 0, v: 0, asta: 0 }; c.g++; if (x.vinta) c.v++; c.asta += x.asta; }
+          if (x.personaggio) { const c = p.personaggi[x.personaggio] = p.personaggi[x.personaggio] || { g: 0, v: 0, asta: 0, nA: 0 }; c.g++; if (x.vinta) c.v++; if (x.astaOk) { c.asta += x.asta; c.nA++; } c.astaMedia = c.nA ? c.asta / c.nA : 0; }
         });
       });
     });
@@ -180,7 +181,8 @@
       p.partiteVinte = p.partite.filter(x => x.vinta).length;
       p.vinteATavolo = p.partite.reduce((a, x) => a + x.vincita, 0);
       p.speseAsta = p.partite.reduce((a, x) => a + x.asta, 0);
-      p.astaMedia = p.nPartite ? p.speseAsta / p.nPartite : 0;
+      p.nAste = p.partite.filter(x => x.astaOk).length;
+      p.astaMedia = p.nAste ? p.speseAsta / p.nAste : 0;
       p.volteSceriffo = p.partite.filter(x => x.ruolo === 'sceriffo').length;
       const pers = Object.entries(p.personaggi).sort((a, b) => b[1].g - a[1].g);
       p.personaggioPreferito = pers.length ? pers[0][0] : null;
@@ -242,8 +244,8 @@
       nn.tot++; if (pt.fazione) nn[pt.fazione]++;
       pt.giocatori.forEach(x => {
         if (x.personaggio) {
-          const c = personaggi[x.personaggio] = personaggi[x.personaggio] || { nome: x.personaggio, g: 0, v: 0, asta: 0, astaMax: 0, vincita: 0 };
-          c.g++; if (x.vinta) c.v++; c.asta += x.asta; c.astaMax = Math.max(c.astaMax, x.asta); c.vincita += x.vincita;
+          const c = personaggi[x.personaggio] = personaggi[x.personaggio] || { nome: x.personaggio, g: 0, v: 0, asta: 0, nA: 0, astaMax: 0, vincita: 0 };
+          c.g++; if (x.vinta) c.v++; if (x.astaOk) { c.asta += x.asta; c.nA++; } c.astaMedia = c.nA ? c.asta / c.nA : 0; c.astaMax = Math.max(c.astaMax, x.asta); c.vincita += x.vincita;
         }
         if (x.ruolo) { const r = ruoli[x.ruolo] = ruoli[x.ruolo] || { g: 0, v: 0, d: 0 }; r.g++; if (x.vinta) r.v++; r.d += x.vincita; }
         const s = posti[x.posto] = posti[x.posto] || { g: 0, v: 0 }; s.g++; if (x.vinta) s.v++;
