@@ -478,7 +478,7 @@
       </div>` : ''}
       <section class="carta" style="margin-top:22px"><h2>Personaggi</h2>
         <div class="filtri" style="margin-bottom:14px"><label style="color:var(--ink-2)">Ordina per</label>
-          <select class="sel" id="ordPers"><option value="g">Più giocati</option><option value="p">% vittoria</option><option value="a">Asta media</option><option value="n">Nome</option></select></div>
+          <select class="sel" id="ordPers"><option value="p" selected>% vittoria</option><option value="g">Più giocati</option><option value="a">Asta media</option><option value="n">Nome</option></select></div>
         <div class="griglia-pers" id="grigliaPers"></div>
         ${tot ? '' : '<p class="nota">Le statistiche compariranno quando saranno inserite le schede delle partite.</p>'}
       </section>`;
